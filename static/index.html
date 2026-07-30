@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🐍 Python 学习工作台</title>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://unpkg.com/marked/marked.min.js"></script>
+<style>
+  /* ====== CSS 变量 & 全局 ====== */
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-dim: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --orange: #f0883e;
+    --purple: #a371f7;
+    --red: #f85149;
+    --radius: 8px;
+    --transition: 0.25s ease;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* ====== Header ====== */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 32px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+  .header .logo {
+    font-size: 1.5rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .header .progress-wrap {
+    flex: 1;
+    max-width: 500px;
+  }
+  .header .progress-label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+  }
+  .header .progress-bar {
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .header .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--green), #56d364);
+    border-radius: 3px;
+    transition: width 0.5s ease;
+  }
+  .header .stats {
+    display: flex;
+    gap: 20px;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+  }
+  .header .stats strong {
+    color: var(--text);
+  }
+  .save-indicator {
+    color: var(--green);
+    font-size: 0.8rem;
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-2px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ====== 导出按钮 ====== */
+  .export-btn {
+    background: var(--surface);
+    color: var(--accent);
+    border: 1px solid var(--border);
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    transition: all var(--transition);
+    white-space: nowrap;
+  }
+  .export-btn:hover {
+    background: rgba(88,166,255,0.1);
+    border-color: var(--accent);
+  }
+
+  /* ====== 右侧面板 ====== */
+  .detail-panel.active {
+    display: block;
+    overflow-y: auto;
+    padding: 0;
+  }
+  .detail-content {
+    padding: 24px 28px;
+    max-width: 700px;
+  }
+  .detail-content h2 {
+    font-size: 1.2rem;
+    color: var(--accent);
+    margin-bottom: 16px;
+  }
+  .detail-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .detail-section h3 {
+    font-size: 0.95rem;
+    margin-bottom: 12px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* 学习内容 Markdown 渲染 */
+  .content-body { font-size: 0.88rem; line-height: 1.8; color: var(--text-dim); }
+  .content-body p { margin-bottom: 10px; }
+  .content-body strong { color: var(--text); }
+  .content-body code { background: var(--border); padding: 1px 5px; border-radius: 3px; font-size: 0.82rem; }
+  .content-body table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+  .content-body th, .content-body td { border: 1px solid var(--border); padding: 6px 10px; font-size: 0.82rem; text-align: left; }
+  .content-body th { background: var(--border); }
+  .content-body blockquote {
+    border-left: 3px solid var(--accent);
+    padding: 4px 12px;
+    margin: 10px 0;
+    color: var(--text-dim);
+    background: rgba(88,166,255,0.04);
+  }
+  .content-body ul, .content-body ol { padding-left: 20px; margin-bottom: 10px; }
+  .content-body li { margin-bottom: 4px; }
+
+  /* 代码块 */
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .code-block pre {
+    margin: 0;
+    padding: 16px;
+    overflow-x: auto;
+    font-family: "Cascadia Code", "Fira Code", "JetBrains Mono", Consolas, monospace;
+    font-size: 0.82rem;
+    line-height: 1.7;
+    color: #e6edf3;
+  }
+  .code-block code { background: none; padding: 0; }
+  .code-block .lang-label {
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    padding: 6px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  /* 笔记编辑器 */
+  .notes-toolbar {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .notes-toolbar .sep {
+    width: 1px; height: 22px;
+    background: var(--border);
+    margin: 0 8px;
+  }
+  .notes-toolbar button {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.78rem;
+    transition: all var(--transition);
+    white-space: nowrap;
+  }
+  .notes-toolbar button:hover {
+    background: var(--border);
+    color: var(--text);
+  }
+  .notes-toolbar button.fmt-bold { font-weight: 700; }
+  .notes-toolbar button.fmt-italic { font-style: italic; }
+  .notes-toolbar button.fmt-highlight { background: rgba(255,243,205,0.3); }
+  .notes-toolbar button.fmt-highlight:hover { background: rgba(255,243,205,0.6); }
+  .notes-toolbar button.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .notes-editor {
+    width: 100%;
+    min-height: 180px;
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px;
+    font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+    font-size: 0.84rem;
+    line-height: 1.7;
+    color: var(--text);
+    resize: vertical;
+  }
+  .notes-preview {
+    min-height: 180px;
+    padding: 14px;
+    font-size: 0.88rem;
+    line-height: 1.8;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+  }
+  .notes-status {
+    font-size: 0.75rem;
+    color: var(--green);
+    margin-top: 8px;
+    text-align: right;
+  }
+
+  /* 知识点选中高亮 */
+  .point-header.selected {
+    background: rgba(88,166,255,0.08);
+    border-left: 3px solid var(--accent);
+    padding-left: 57px;
+  }
+
+  /* ====== 主布局 ====== */
+  .main {
+    display: flex;
+    height: calc(100vh - 65px);
+  }
+
+  /* ====== 左侧树面板 ====== */
+  .tree-panel {
+    width: 55%;
+    min-width: 400px;
+    overflow-y: auto;
+    padding: 20px 28px;
+    border-right: 1px solid var(--border);
+  }
+  .tree-panel::-webkit-scrollbar { width: 6px; }
+  .tree-panel::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 3px;
+  }
+
+  /* ====== 树节点通用 ====== */
+  .node-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none;
+    transition: background var(--transition);
+    margin: 1px 0;
+  }
+  .node-header:hover { background: rgba(88,166,255,0.06); }
+
+  /* 箭头动画 */
+  .arrow {
+    font-size: 0.6rem;
+    color: var(--text-dim);
+    transition: transform var(--transition);
+    width: 14px;
+    flex-shrink: 0;
+    text-align: center;
+  }
+  .arrow.expanded { transform: rotate(90deg); }
+
+  /* 图标 & 名称 */
+  .node-icon { font-size: 1.1rem; flex-shrink: 0; }
+  .node-name { flex: 1; font-size: 0.92rem; }
+  .badge {
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 12px;
+    background: var(--border);
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+  .mini-progress {
+    font-size: 0.72rem;
+    color: var(--green);
+    font-weight: 600;
+    flex-shrink: 0;
+    min-width: 30px;
+    text-align: right;
+  }
+
+  /* Stage 级别 */
+  .stage-header {
+    padding: 12px 16px;
+    margin: 6px 0;
+  }
+  .stage-header .node-name {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .stage-header .badge {
+    background: rgba(88,166,255,0.12);
+    color: var(--accent);
+  }
+
+  /* Module 级别 */
+  .module-header { padding-left: 36px; }
+  .module-header .node-name {
+    font-weight: 600;
+    color: var(--text);
+  }
+  .module-header .badge {
+    background: rgba(163,113,247,0.1);
+    color: var(--purple);
+  }
+
+  /* Point 级别（叶子节点） */
+  .point-header {
+    padding-left: 60px;
+    cursor: default;
+  }
+  .point-header.done .node-name {
+    color: var(--text-dim);
+    text-decoration: line-through;
+    text-decoration-color: var(--green);
+  }
+  .checkbox {
+    width: 18px; height: 18px;
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition);
+    cursor: pointer;
+  }
+  .checkbox.done {
+    background: var(--green);
+    border-color: var(--green);
+  }
+  .checkbox.done::after {
+    content: "✓";
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+  .checkbox:hover { border-color: var(--green); }
+
+  /* 子节点容器 */
+  .node-children {
+    overflow: hidden;
+    transition: max-height 0.35s ease, opacity 0.25s ease;
+  }
+
+  /* 连线（可选的视觉增强） */
+  .tree-line {
+    border-left: 1px dashed var(--border);
+    margin-left: 23px;
+  }
+
+  /* ====== 右侧详情面板 ====== */
+  .detail-panel {
+    flex: 1;
+    padding: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-dim);
+  }
+  .detail-placeholder {
+    text-align: center;
+  }
+  .detail-placeholder .emoji {
+    font-size: 4rem;
+    margin-bottom: 16px;
+    opacity: 0.6;
+  }
+  .detail-placeholder h3 {
+    font-size: 1.1rem;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+  .detail-placeholder p {
+    font-size: 0.85rem;
+    line-height: 1.7;
+  }
+  .detail-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    max-width: 400px;
+  }
+  .detail-card h2 {
+    font-size: 1.3rem;
+    color: var(--accent);
+    margin-bottom: 12px;
+  }
+  .detail-card .meta {
+    display: flex;
+    gap: 16px;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-bottom: 16px;
+  }
+  .detail-card .desc {
+    font-size: 0.9rem;
+    line-height: 1.7;
+    color: var(--text-dim);
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ====== 顶部 Header ====== -->
+  <header class="header">
+    <div class="logo">🐍 Python 学习工作台</div>
+    <div class="progress-wrap">
+      <div class="progress-label">
+        <span>学习进度</span>
+        <span>{{ progressText }}</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" :style="{ width: progressPercent + '%' }"></div>
+      </div>
+    </div>
+    <div class="stats">
+      <span>✅ 已完成 <strong>{{ completedCount }}</strong> / {{ totalCount }} 个知识点</span>
+      <span v-if="saveStatus" class="save-indicator">
+        {{ saveStatus === 'saving' ? '💾 保存中…' : '💾 已保存' }}
+      </span>
+    </div>
+    <button class="export-btn" @click="exportNotes">📥 导出笔记</button>
+  </header>
+
+  <!-- ====== 主内容区 ====== -->
+  <div class="main">
+    <!-- 左侧：学习路线树 -->
+    <aside class="tree-panel">
+      <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-dim);">
+        加载中...
+      </div>
+
+      <div v-for="stage in roadmap.stages" :key="stage.id">
+        <!-- Stage 节点 -->
+        <div class="node-header stage-header" @click="stage.expanded = !stage.expanded">
+          <span class="arrow" :class="{ expanded: stage.expanded }">▶</span>
+          <span class="node-icon">{{ stage.icon }}</span>
+          <span class="node-name">{{ stage.name }}</span>
+          <span class="badge">{{ stage.modules.length }} 个模块</span>
+          <span class="mini-progress">{{ stageProgress(stage) }}%</span>
+        </div>
+
+        <!-- Stage 子节点 -->
+        <div class="node-children" v-show="stage.expanded">
+          <div v-for="mod in stage.modules" :key="mod.id">
+            <!-- Module 节点 -->
+            <div class="node-header module-header" @click="mod.expanded = !mod.expanded">
+              <span class="arrow" :class="{ expanded: mod.expanded }">▶</span>
+              <span class="node-name">{{ mod.name }}</span>
+              <span class="badge">{{ mod.points.length }} 个知识点</span>
+              <span class="mini-progress">{{ moduleProgress(mod) }}%</span>
+            </div>
+
+            <!-- Module 子节点（知识点） -->
+            <div class="node-children" v-show="mod.expanded">
+              <div v-for="pt in mod.points" :key="pt.id"
+                   class="node-header point-header"
+                   :class="{ done: pt.done, selected: selectedPoint && selectedPoint.id === pt.id }"
+                   @click="selectPoint(pt)">
+                <span class="checkbox" :class="{ done: pt.done }" @click.stop="toggleDone(pt)"></span>
+                <span class="node-name">{{ pt.name }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右侧：详情面板 -->
+    <section class="detail-panel" :class="{ active: selectedPoint }">
+      <!-- 未选择知识点 -->
+      <div v-if="!selectedPoint" class="detail-placeholder">
+        <div class="emoji">📋</div>
+        <h3>选择一个知识点开始学习</h3>
+        <p>点击左侧知识点查看详细内容<br>支持 Markdown 笔记 ✍️</p>
+        <p style="margin-top:16px;font-size:0.75rem;">
+          勾选自动保存 · 笔记自动保存 · 支持导出
+        </p>
+      </div>
+
+      <!-- 已选择知识点 -->
+      <div v-else class="detail-content">
+        <h2>{{ selectedPoint.name }}</h2>
+
+        <!-- 学习内容 -->
+        <div class="detail-section" v-if="selectedPoint.desc">
+          <h3>📖 学习内容</h3>
+          <div class="content-body" v-html="renderMarkdown(selectedPoint.desc)"></div>
+        </div>
+
+        <!-- 代码示例 -->
+        <div class="detail-section" v-if="selectedPoint.code">
+          <h3>💻 代码示例</h3>
+          <div class="code-block">
+            <div class="lang-label">Python</div>
+            <pre><code>{{ selectedPoint.code }}</code></pre>
+          </div>
+        </div>
+
+        <!-- 我的笔记 -->
+        <div class="detail-section">
+          <h3>📝 我的笔记</h3>
+          <div class="notes-toolbar">
+            <button class="fmt-bold" title="加粗 (Ctrl+B)" @click="wrapSelection('**', '**', '粗体')"><b>B</b></button>
+            <button class="fmt-italic" title="斜体" @click="wrapSelection('*', '*', '斜体')"><i>I</i></button>
+            <button class="fmt-highlight" title="高亮" @click="wrapSelection('<mark>', '</mark>', '高亮')">H</button>
+            <button title="行内代码" @click="wrapSelection('`', '`', '代码')">&lt;/&gt;</button>
+            <button title="二级标题" @click="wrapLineStart('## ')">H2</button>
+            <button title="无序列表" @click="wrapLineStart('- ')">•</button>
+            <span class="sep"></span>
+            <button :class="{ active: notesMode === 'preview' }" @click="notesMode = (notesMode==='preview'?'edit':'preview')">👁 预览</button>
+            <button @click="openPdfPreview">📄 PDF预览</button>
+          </div>
+          <textarea
+            v-show="notesMode === 'edit'"
+            class="notes-editor"
+            v-model="currentNote"
+            @input="scheduleNotesSave"
+            placeholder="用 Markdown 写笔记：**加粗**、`代码`、- 列表..."
+          ></textarea>
+          <div
+            v-show="notesMode === 'preview'"
+            class="notes-preview"
+            v-html="currentNote ? renderMarkdown(currentNote) : '<em style=color:var(--text-dim)>暂无笔记</em>'"
+          ></div>
+          <div class="notes-status" v-if="notesSaveStatus">{{ notesSaveStatus }}</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+</div>
+
+<script>
+const { createApp } = Vue;
+
+createApp({
+  data() {
+    return {
+      roadmap: { stages: [] },
+      loading: true,
+      saveTimer: null,
+      saveStatus: "",   // '' | 'saving' | 'saved'
+      selectedPoint: null,
+      notes: {},
+      notesSaveTimer: null,
+      notesSaveStatus: "",
+      notesMode: "edit",
+    };
+  },
+
+  computed: {
+    // 展平所有知识点
+    allPoints() {
+      const pts = [];
+      for (const s of this.roadmap.stages) {
+        for (const m of s.modules) {
+          for (const p of m.points) {
+            pts.push(p);
+          }
+        }
+      }
+      return pts;
+    },
+    totalCount() {
+      return this.allPoints.length;
+    },
+    completedCount() {
+      return this.allPoints.filter(p => p.done).length;
+    },
+    progressPercent() {
+      if (this.totalCount === 0) return 0;
+      return Math.round((this.completedCount / this.totalCount) * 100);
+    },
+    progressText() {
+      return `${this.completedCount} / ${this.totalCount} (${this.progressPercent}%)`;
+    },
+
+    // 当前选中知识点的笔记（双向绑定用）
+    currentNote: {
+      get() {
+        if (!this.selectedPoint) return "";
+        return this.notes[this.selectedPoint.id] || "";
+      },
+      set(val) {
+        if (!this.selectedPoint) return;
+        this.notes[this.selectedPoint.id] = val;
+      },
+    },
+  },
+
+  methods: {
+    // 勾选/取消知识点
+    toggleDone(pt) {
+      pt.done = !pt.done;
+      this.scheduleSave();
+    },
+
+    // 选中知识点查看详情
+    selectPoint(pt) {
+      this.selectedPoint = pt;
+      this.notesMode = "edit";
+    },
+
+    // ---- 富文本工具栏 ----
+
+    // 获取 textarea 引用
+    getTextarea() {
+      return this.$el.querySelector(".notes-editor");
+    },
+
+    // 选中文字包裹 prefix + selected + suffix
+    wrapSelection(prefix, suffix, placeholder) {
+      const ta = this.getTextarea();
+      if (!ta) return;
+      const start = ta.selectionStart;
+      const end = ta.selectionEnd;
+      const selected = ta.value.substring(start, end);
+
+      if (selected) {
+        // 有选中文字 → 包裹
+        const replacement = prefix + selected + suffix;
+        ta.setRangeText(replacement, start, end, "select");
+        // 保持选中以便连续操作
+        ta.selectionStart = start + prefix.length;
+        ta.selectionEnd = start + prefix.length + selected.length;
+      } else {
+        // 无选中 → 插入占位符并选中
+        const replacement = prefix + placeholder + suffix;
+        ta.setRangeText(replacement, start, end, "select");
+        ta.selectionStart = start + prefix.length;
+        ta.selectionEnd = start + prefix.length + placeholder.length;
+      }
+      ta.focus();
+      // 手动触发 v-model 更新
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+
+    // 行首插入（标题、列表）
+    wrapLineStart(marker) {
+      const ta = this.getTextarea();
+      if (!ta) return;
+      const start = ta.selectionStart;
+      // 找到当前行开头
+      const before = ta.value.substring(0, start);
+      const lineStart = before.lastIndexOf("\n") + 1;
+      ta.setRangeText(marker, lineStart, lineStart, "end");
+      ta.focus();
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+
+    // PDF 预览
+    async openPdfPreview() {
+      try {
+        const resp = await fetch("/api/preview/notes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ notes: this.notes }),
+        });
+        const html = await resp.text();
+        const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+        window.open(URL.createObjectURL(blob), "_blank");
+      } catch (e) {
+        console.error("PDF预览失败:", e);
+      }
+    },
+
+    // Markdown 渲染
+    renderMarkdown(text) {
+      if (!text || typeof marked === "undefined") return text || "";
+      return marked.parse(text);
+    },
+
+    // 笔记防抖保存 (800ms)
+    scheduleNotesSave() {
+      this.notesSaveStatus = "保存中…";
+      clearTimeout(this.notesSaveTimer);
+      this.notesSaveTimer = setTimeout(() => this.doNotesSave(), 800);
+    },
+
+    async doNotesSave() {
+      try {
+        await fetch("/api/notes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(this.notes),
+        });
+        this.notesSaveStatus = "💾 已保存";
+        setTimeout(() => { this.notesSaveStatus = ""; }, 1500);
+      } catch (e) {
+        console.error("笔记保存失败:", e);
+        this.notesSaveStatus = "";
+      }
+    },
+
+    // 导出笔记
+    exportNotes() {
+      window.open("/api/export/notes", "_blank");
+    },
+
+    // 500ms 防抖保存
+    scheduleSave() {
+      this.saveStatus = "saving";
+      clearTimeout(this.saveTimer);
+      this.saveTimer = setTimeout(() => this.doSave(), 500);
+    },
+
+    async doSave() {
+      const progress = {};
+      for (const p of this.allPoints) progress[p.id] = p.done;
+      try {
+        await fetch("/api/progress", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(progress),
+        });
+        this.saveStatus = "saved";
+        setTimeout(() => { this.saveStatus = ""; }, 1500);
+      } catch (e) {
+        console.error("保存失败:", e);
+        this.saveStatus = "";
+      }
+    },
+
+    // 计算模块完成百分比
+    moduleProgress(mod) {
+      if (!mod.points.length) return 0;
+      const done = mod.points.filter(p => p.done).length;
+      return Math.round((done / mod.points.length) * 100);
+    },
+
+    // 计算阶段完成百分比
+    stageProgress(stage) {
+      let total = 0, done = 0;
+      for (const m of stage.modules) {
+        for (const p of m.points) {
+          total++;
+          if (p.done) done++;
+        }
+      }
+      if (total === 0) return 0;
+      return Math.round((done / total) * 100);
+    },
+  },
+
+  async mounted() {
+    try {
+      const [roadmapRes, progressRes, notesRes] = await Promise.all([
+        fetch("/api/roadmap"),
+        fetch("/api/progress"),
+        fetch("/api/notes"),
+      ]);
+      const data = await roadmapRes.json();
+      const progress = await progressRes.json();
+      this.notes = await notesRes.json();
+      // 合并进度 → 给每个 stage 和 module 加 expanded 状态
+      for (const s of data.stages) {
+        s.expanded = true;
+        for (const m of s.modules) {
+          m.expanded = false;
+          for (const p of m.points) {
+            if (p.id in progress) p.done = progress[p.id];
+          }
+        }
+      }
+      this.roadmap = data;
+    } catch (e) {
+      console.error("加载失败:", e);
+    } finally {
+      this.loading = false;
+    }
+  },
+}).mount("#app");
+</script>
+</body>
+</html>

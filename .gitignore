@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+*.pyc
+data/progress.json
+data/notes.json
+.vscode/
